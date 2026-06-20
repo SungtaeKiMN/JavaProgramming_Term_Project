@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>멀티플레이 파티게임</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        #chatBox { height: 400px; overflow-y: scroll; background-color: #f8f9fa; font-size: 0.95rem; }
+        .desc-board { background-color: #e9ecef; border-left: 4px solid #0d6efd; padding: 10px; border-radius: 5px; }
+    </style>
+</head>
+<body class="bg-light">
+
+<div class="container mt-4" style="max-width: 600px;">
+    <!-- 🏆 실시간 점수판 -->
+    <div class="alert alert-warning shadow-sm py-2 mb-2">
+        <h6 class="alert-heading fw-bold mb-2">🏆 실시간 랭킹</h6>
+        <div id="scoreList" class="d-flex flex-wrap gap-2"></div>
+    </div>
+
+    <!-- 📝 라이어 게임 설명 현황판 (평소엔 숨김) -->
+    <div id="descContainer" class="mb-3 d-none">
+        <h6 class="fw-bold text-primary mb-1">📝 참가자 설명 현황</h6>
+        <div id="descList" class="desc-board d-flex flex-column gap-1 text-dark small"></div>
+    </div>
+
+    <!-- 게임 화면 -->
+    <div class="card shadow border-0">
+        <div class="card-body p-3">
+            <div id="chatBox" class="border p-3 mb-3 rounded shadow-sm"></div>
+
+            <div class="input-group mb-2">
+                <input type="text" id="chatInput" class="form-control" placeholder="채팅 및 명령어 입력..." onkeypress="if(event.keyCode==13) sendMessage()">
+                <button class="btn btn-primary" onclick="sendMessage()">전송</button>
+            </div>
+
+            <!-- 🌟 빠른 명령어 버튼들 (여기에 C9 모드가 추가되었습니다!) -->
+            <div class="d-flex gap-2 flex-wrap justify-content-center mt-3 border-top pt-3">
+                <button class="btn btn-outline-success btn-sm" onclick="sendCmd('/시작 이구동성')">▶ 이구동성</button>
+                <button class="btn btn-outline-danger btn-sm" onclick="sendCmd('/시작 라이어')">🕵️ 라이어</button>
+                <button class="btn btn-outline-info btn-sm fw-bold" onclick="sendCmd('/시작 c9')">🔥 C9 모드</button>
+
+                <div class="w-100 mt-1 d-flex justify-content-center gap-2">
+                    <button class="btn btn-outline-secondary btn-sm" onclick="sendCmd('/찬성')">👍 찬성(살리기)</button>
+                    <button class="btn btn-outline-dark btn-sm" onclick="sendCmd('/반대')">👎 반대(죽이기)</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ngrok을 쓰신다면 이 주소를 wss://...ngrok-free.app/game-room 으로 바꿔주세요!
+    const socket = new WebSocket("wss://patience-pentagon-riverbank.ngrok-free.dev/game-room");
+
+    const chatBox = document.getElementById("chatBox");
+    const chatInput = document.getElementById("chatInput");
+    const scoreList = document.getElementById("scoreList");
+    const descContainer = document.getElementById("descContainer");
+    const descList = document.getElementById("descList");
+
+    socket.onmessage = function(event) {
+        const data = event.data;
+
+        if (data.startsWith("SCORE_UPDATE:")) {
+            const scores = data.substring(13).split(",").filter(s => s !== "");
+            let scoreHtml = "";
+            scores.forEach((s, idx) => {
+                const parts = s.split(":");
+                const badgeColor = idx === 0 ? "bg-warning text-dark" : "bg-secondary";
+                scoreHtml += `<span class="badge ${badgeColor} fs-6 shadow-sm">${parts[0]} : ${parts[1]}점</span>`;
+            });
+            scoreList.innerHTML = scoreHtml;
+        }
+        else if (data.startsWith("DESC_UPDATE:")) {
+            descContainer.classList.remove("d-none");
+            const descriptions = data.substring(12).split("||").filter(s => s !== "");
+            let descHtml = "";
+            descriptions.forEach(s => {
+                const parts = s.split(":");
+                descHtml += `<div><b>[${parts[0]}]</b> : ${parts[1]}</div>`;
+            });
+            descList.innerHTML = descHtml;
+        }
+        else {
+            if (data.includes("결과 발표") || data.includes("게임 시작!")) {
+                descContainer.classList.add("d-none");
+            }
+            chatBox.innerHTML += "<p class='mb-1'>" + data + "</p>";
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+    };
+
+    function sendMessage() {
+        const message = chatInput.value;
+        if(message.trim() !== "") {
+            socket.send(message);
+            chatInput.value = "";
+        }
+    }
+
+    function sendCmd(cmd) {
+        socket.send(cmd);
+    }
+</script>
+
+</body>
+</html>
+</html>
